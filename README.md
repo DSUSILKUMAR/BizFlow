@@ -25,6 +25,12 @@ BizFlow is a simple Business Management Web Application built using HTML, CSS an
 - JavaScript
 - Browser Local Storage
 
+## Project Showcase
+
+View the complete project overview, features and technologies:
+
+[BizFlow Project Showcase](PROJECT_SHOWCASE.md)
+
 ## Project Pages
 
 | File | Description |
