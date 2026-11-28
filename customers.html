@@ -1,0 +1,263 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BizFlow - Customers</title>
+
+<!-- Task 17: Login Protection -->
+<script>
+  if (sessionStorage.getItem("bizflow_logged_in") !== "true") {
+    window.location.href = "login.html";
+  }
+</script>
+
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f2f5fa;
+  color: #182338;
+}
+header {
+  background: #172b4d;
+  color: white;
+  padding: 20px;
+}
+main {
+  padding: 18px;
+  max-width: 750px;
+  margin: auto;
+}
+.form-box, .list-box {
+  background: white;
+  padding: 18px;
+  border-radius: 12px;
+  margin-bottom: 20px;
+}
+input {
+  width: 100%;
+  padding: 12px;
+  margin: 8px 0 15px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+}
+button {
+  padding: 11px 15px;
+  border: none;
+  border-radius: 7px;
+  background: #2458a6;
+  color: white;
+  cursor: pointer;
+}
+.customer {
+  padding: 13px 0;
+  border-bottom: 1px solid #eee;
+  overflow-wrap: anywhere;
+}
+.delete {
+  background: #dc3545;
+  margin-left: 8px;
+}
+.edit {
+  background: #64748b;
+}
+#message {
+  color: #2458a6;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h2>BizFlow - Customers</h2>
+  <p>Customer Management</p>
+</header>
+
+<main>
+
+  <div class="form-box">
+    <h3 id="formTitle">Add New Customer</h3>
+
+    <form id="customerForm">
+      <input id="name" placeholder="Customer Name" required>
+
+      <input id="phone" type="tel"
+        placeholder="Phone Number" required>
+
+      <input id="email" type="email"
+        placeholder="Email Address">
+
+      <button type="submit" id="saveButton">
+        Add Customer
+      </button>
+
+      <button type="button" id="cancelButton"
+        hidden onclick="cancelEdit()">
+        Cancel Edit
+      </button>
+    </form>
+
+    <p id="message"></p>
+  </div>
+
+  <div class="list-box">
+    <h3>Customer List</h3>
+    <p id="count">Total Customers: 0</p>
+    <div id="customerList"></div>
+  </div>
+
+  <button onclick="location.href='index.html'">
+    Back to Dashboard
+  </button>
+
+</main>
+
+<script>
+const STORAGE_KEY = "bizflow_customers";
+
+let customers = [];
+
+try {
+  const savedCustomers = JSON.parse(
+    localStorage.getItem(STORAGE_KEY) || "[]"
+  );
+
+  customers = Array.isArray(savedCustomers)
+    ? savedCustomers
+    : [];
+} catch (error) {
+  customers = [];
+}
+
+let editingId = null;
+
+const form = document.getElementById("customerForm");
+
+function saveCustomers() {
+  localStorage.setItem(
+    STORAGE_KEY,
+    JSON.stringify(customers)
+  );
+}
+
+function renderCustomers() {
+  const list = document.getElementById("customerList");
+  list.innerHTML = "";
+
+  customers.forEach(function(customer) {
+    const item = document.createElement("div");
+    item.className = "customer";
+
+    const details = document.createElement("div");
+    details.textContent =
+      customer.name + " | " +
+      customer.phone + " | " +
+      customer.email;
+
+    const edit = document.createElement("button");
+    edit.className = "edit";
+    edit.textContent = "Edit";
+    edit.onclick = function() {
+      editCustomer(customer.id);
+    };
+
+    const remove = document.createElement("button");
+    remove.className = "delete";
+    remove.textContent = "Delete";
+    remove.onclick = function() {
+      deleteCustomer(customer.id);
+    };
+
+    item.append(details, edit, remove);
+    list.appendChild(item);
+  });
+
+  document.getElementById("count").textContent =
+    "Total Customers: " + customers.length;
+}
+
+form.addEventListener("submit", function(event) {
+  event.preventDefault();
+
+  const customer = {
+    id: editingId !== null ? editingId : Date.now(),
+    name: document.getElementById("name").value.trim(),
+    phone: document.getElementById("phone").value.trim(),
+    email: document.getElementById("email").value.trim()
+  };
+
+  if (editingId !== null) {
+    const index = customers.findIndex(c => c.id === editingId);
+
+    if (index === -1) return;
+
+    customers[index] = customer;
+
+    document.getElementById("message").textContent =
+      "Customer updated!";
+  } else {
+    customers.push(customer);
+
+    document.getElementById("message").textContent =
+      "Customer added!";
+  }
+
+  saveCustomers();
+  cancelEdit();
+  renderCustomers();
+});
+
+function editCustomer(id) {
+  const customer = customers.find(c => c.id === id);
+  if (!customer) return;
+
+  document.getElementById("name").value = customer.name;
+  document.getElementById("phone").value = customer.phone;
+  document.getElementById("email").value = customer.email;
+
+  editingId = id;
+
+  document.getElementById("formTitle").textContent =
+    "Edit Customer";
+
+  document.getElementById("saveButton").textContent =
+    "Update Customer";
+
+  document.getElementById("cancelButton").hidden = false;
+}
+
+function deleteCustomer(id) {
+  if (!confirm("Delete this customer?")) return;
+
+  customers = customers.filter(c => c.id !== id);
+
+  saveCustomers();
+
+  document.getElementById("message").textContent =
+    "Customer deleted!";
+
+  renderCustomers();
+}
+
+function cancelEdit() {
+  editingId = null;
+  form.reset();
+
+  document.getElementById("formTitle").textContent =
+    "Add New Customer";
+
+  document.getElementById("saveButton").textContent =
+    "Add Customer";
+
+  document.getElementById("cancelButton").hidden = true;
+}
+
+renderCustomers();
+</script>
+
+</body>
+</html>

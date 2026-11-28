@@ -1,0 +1,347 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BizFlow App</title>
+
+<!-- Task 16: Login Protection -->
+<script>
+  if (sessionStorage.getItem("bizflow_logged_in") !== "true") {
+    window.location.href = "login.html";
+  }
+</script>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f2f5fa;
+  color: #182338;
+}
+
+header {
+  background: #172b4d;
+  color: white;
+  padding: 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+header h2 {
+  margin: 0;
+}
+
+header p {
+  color: #cbd5e1;
+  margin-bottom: 0;
+}
+
+.logout-btn {
+  background: #dc3545;
+  color: white;
+  border: 0;
+  padding: 11px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  margin: 0;
+}
+
+.logout-btn:hover {
+  background: #b02a37;
+}
+
+main {
+  padding: 18px;
+  padding-bottom: 100px;
+}
+
+.welcome {
+  margin-bottom: 20px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.card {
+  background: white;
+  padding: 18px 12px;
+  border-radius: 14px;
+  box-shadow: 0 2px 8px #0000000d;
+}
+
+.card p {
+  color: #68758a;
+  font-size: 13px;
+}
+
+.card h2 {
+  margin: 8px 0;
+  color: #2458a6;
+  overflow-wrap: anywhere;
+}
+
+.section {
+  margin-top: 22px;
+  background: white;
+  padding: 18px;
+  border-radius: 14px;
+}
+
+button {
+  background: #2458a6;
+  color: white;
+  border: 0;
+  padding: 12px 16px;
+  border-radius: 8px;
+  margin: 5px 3px 0 0;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #172b4d;
+}
+
+nav {
+  position: fixed;
+  bottom: 0;
+  width: 100%;
+  background: white;
+  display: flex;
+  justify-content: space-around;
+  padding: 15px 4px;
+  box-shadow: 0 -2px 10px #0001;
+}
+
+nav span {
+  font-size: 11px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.empty {
+  color: #68758a;
+  font-size: 14px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div>
+    <h2>BizFlow</h2>
+    <p>Business Management App</p>
+  </div>
+
+  <!-- Task 22: Logout Button -->
+  <button class="logout-btn" onclick="logout()">
+    Logout
+  </button>
+</header>
+
+<main>
+
+  <div class="welcome">
+    <h3>Welcome, Admin! 👋</h3>
+    <p>Business overview for today</p>
+  </div>
+
+  <div class="cards">
+
+    <div class="card">
+      <p>Total Sales</p>
+      <h2 id="totalSales">₹0.00</h2>
+    </div>
+
+    <div class="card">
+      <p>Total Orders</p>
+      <h2 id="totalOrders">0</h2>
+    </div>
+
+    <div class="card">
+      <p>Customers</p>
+      <h2 id="totalCustomers">0</h2>
+    </div>
+
+    <div class="card">
+      <p>Products</p>
+      <h2 id="totalProducts">0</h2>
+    </div>
+
+  </div>
+
+  <div class="section">
+    <h3>Quick Actions</h3>
+
+    <button onclick="window.location.href='customers.html'">
+      + Customer
+    </button>
+
+    <button onclick="window.location.href='products.html'">
+      + Product
+    </button>
+
+    <button onclick="window.location.href='orders.html'">
+      + Order
+    </button>
+
+    <button onclick="window.location.href='billing.html'">
+      Billing
+    </button>
+
+    <button onclick="window.location.href='reports.html'">
+      Reports
+    </button>
+
+  </div>
+
+  <div class="section">
+    <h3>Recent Activity</h3>
+    <div id="recentActivity"></div>
+  </div>
+
+</main>
+
+<nav>
+
+  <span onclick="window.location.href='index.html'">
+    🏠 Home
+  </span>
+
+  <span onclick="window.location.href='customers.html'">
+    👥 Customers
+  </span>
+
+  <span onclick="window.location.href='products.html'">
+    📦 Products
+  </span>
+
+  <span onclick="window.location.href='orders.html'">
+    🛒 Orders
+  </span>
+
+  <span onclick="window.location.href='billing.html'">
+    🧾 Billing
+  </span>
+
+  <span onclick="window.location.href='reports.html'">
+    📊 Reports
+  </span>
+
+</nav>
+
+<script>
+
+// Task 22: Logout Function
+function logout() {
+
+  const confirmLogout = confirm("Are you sure you want to logout?");
+
+  if (!confirmLogout) {
+    return;
+  }
+
+  sessionStorage.removeItem("bizflow_logged_in");
+
+  window.location.replace("login.html");
+}
+
+// Read data from localStorage
+function getSavedData(key) {
+  try {
+    const data = localStorage.getItem(key);
+    const parsed = data ? JSON.parse(data) : [];
+
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+// Get BizFlow data
+const customers = getSavedData("bizflow_customers");
+const products = getSavedData("bizflow_products");
+const orders = getSavedData("bizflow_orders");
+const invoices = getSavedData("bizflow_invoices");
+
+// Calculate total sales
+const totalSales = invoices.reduce(function(sum, invoice) {
+  const amount = Number(invoice.amount);
+
+  return sum + (
+    Number.isFinite(amount) ? amount : 0
+  );
+}, 0);
+
+// Update dashboard values
+document.getElementById("totalSales").textContent =
+  "₹" + totalSales.toFixed(2);
+
+document.getElementById("totalOrders").textContent =
+  orders.length;
+
+document.getElementById("totalCustomers").textContent =
+  customers.length;
+
+document.getElementById("totalProducts").textContent =
+  products.length;
+
+// Display recent activity
+const activity = document.getElementById("recentActivity");
+
+const recentItems = [];
+
+// Add recent orders
+orders.slice(-5).forEach(function(order) {
+  recentItems.push({
+    time: Number(order.id) || 0,
+    text: "🛒 Order received from " + order.customer
+  });
+});
+
+// Add recent invoices
+invoices.slice(-5).forEach(function(invoice) {
+  recentItems.push({
+    time: Number(
+      String(invoice.invoiceNo || "").replace("BF-", "")
+    ) || 0,
+    text: "🧾 Invoice created for " + invoice.customer
+  });
+});
+
+// Sort newest first
+recentItems.sort(function(a, b) {
+  return b.time - a.time;
+});
+
+const latestActivity = recentItems.slice(0, 5);
+
+if (latestActivity.length === 0) {
+  const message = document.createElement("p");
+  message.className = "empty";
+  message.textContent = "No recent activity available.";
+  activity.appendChild(message);
+} else {
+  latestActivity.forEach(function(item) {
+    const paragraph = document.createElement("p");
+    paragraph.textContent = item.text;
+    activity.appendChild(paragraph);
+  });
+}
+
+</script>
+
+</body>
+</html>
