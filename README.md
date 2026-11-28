@@ -33,6 +33,14 @@ BizFlow is a simple Business Management Web Application built using HTML, CSS an
 | billing.html | Billing and Invoices |
 | reports.html | Business Reports |
 
+## Dashboard Preview
+
+![BizFlow Dashboard](BizFlows.png)
+
+## Live Demo
+
+https://dsusilkumar.github.io/BizFlow/
+
 ## How to Run
 
 1. Download or clone this repository.
