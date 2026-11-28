@@ -1,4 +1,3 @@
-
 # BizFlow – Business Management Web Application
 
 BizFlow is a simple Business Management Web Application built using HTML, CSS and JavaScript.
@@ -35,7 +34,7 @@ BizFlow is a simple Business Management Web Application built using HTML, CSS an
 
 ## Dashboard Preview
 
-![BizFlow Dashboard](<https://github.com/DSUSILKUMAR/BizFlow/blob/main/BizFlow%20web%20screenshot.png?raw=true>)
+![BizFlow Dashboard](https://raw.githubusercontent.com/DSUSILKUMAR/BizFlow/main/BizFlow%20web%20screenshot.png)
 
 ## Live Demo
 
