@@ -134,6 +134,25 @@ nav span {
   color: #68758a;
   font-size: 14px;
 }
+
+.demo-data-btn {
+  background: #2563eb;
+  font-weight: 600;
+}
+
+.low-stock-item {
+  padding: 10px 0;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.low-stock-quantity {
+  color: #b45309;
+  font-weight: 700;
+}
 </style>
 </head>
 
@@ -205,11 +224,21 @@ nav span {
       Reports
     </button>
 
+    <button class="demo-data-btn" onclick="loadBizFlowDemoData()">
+      ⚡ Load Demo Data
+    </button>
+
   </div>
 
   <div class="section">
     <h3>Recent Activity</h3>
     <div id="recentActivity"></div>
+  </div>
+
+  <div class="section" id="lowStockSection">
+    <h3>⚠️ Low Stock Alert</h3>
+    <p class="empty">Products with stock of 10 or fewer units.</p>
+    <div id="lowStockList"></div>
   </div>
 
 </main>
@@ -339,6 +368,130 @@ if (latestActivity.length === 0) {
     paragraph.textContent = item.text;
     activity.appendChild(paragraph);
   });
+}
+
+
+
+// Show products that have 10 or fewer units in stock.
+function renderLowStockAlert() {
+  const lowStockList = document.getElementById("lowStockList");
+  if (!lowStockList) return;
+
+  lowStockList.innerHTML = "";
+  const lowStockProducts = products.filter(function(product) {
+    const stock = Number(product.stock);
+    return Number.isFinite(stock) && stock <= 10;
+  }).sort(function(a, b) {
+    return Number(a.stock) - Number(b.stock);
+  });
+
+  if (lowStockProducts.length === 0) {
+    const message = document.createElement("p");
+    message.className = "empty";
+    message.textContent = "No low-stock products. Inventory looks good!";
+    lowStockList.appendChild(message);
+    return;
+  }
+
+  lowStockProducts.forEach(function(product) {
+    const item = document.createElement("div");
+    item.className = "low-stock-item";
+
+    const name = document.createElement("span");
+    name.textContent = product.name || "Unnamed product";
+
+    const quantity = document.createElement("span");
+    quantity.className = "low-stock-quantity";
+    quantity.textContent = "Only " + Number(product.stock) + " left";
+
+    item.append(name, quantity);
+    lowStockList.appendChild(item);
+  });
+}
+
+renderLowStockAlert();
+
+// Load clearly labelled sample data for a client demonstration.
+function loadBizFlowDemoData() {
+  const confirmed = confirm(
+    "Load sample demo data? This will replace the customers, products, orders and invoices currently saved in this browser."
+  );
+  if (!confirmed) return;
+
+  const demoCustomers = [
+    { id: 1, name: "Kaveri Medicals", phone: "9842100112", email: "kaveri@example.com", city: "Nagapattinam" },
+    { id: 2, name: "Sri Murugan Hardwares", phone: "9443211223", email: "murugan@example.com", city: "Thiruvarur" },
+    { id: 3, name: "Annai Super Market", phone: "9789055443", email: "annai@example.com", city: "Karaikal" },
+    { id: 4, name: "Velan Electricals", phone: "9894566778", email: "velan@example.com", city: "Velankanni" },
+    { id: 5, name: "Kumaran Traders", phone: "9600122334", email: "kumaran@example.com", city: "Kilvelur" }
+  ];
+
+  const demoProducts = [
+    { id: 101, name: "Paracetamol 650mg (Box)", category: "Pharma", price: 450, stock: 12 },
+    { id: 102, name: "PVC Pipe 1-inch (10ft)", category: "Hardware", price: 320, stock: 85 },
+    { id: 103, name: "LED Bulb 9W (Pack of 10)", category: "Electrical", price: 850, stock: 8 },
+    { id: 104, name: "Ponni Rice 25kg Bag", category: "Grocery", price: 1450, stock: 40 },
+    { id: 105, name: "Copper Wire 1.5sqmm", category: "Electrical", price: 1800, stock: 19 }
+  ];
+
+  const statuses = ["Completed", "Completed", "Processing", "Pending", "Completed"];
+  const demoOrders = [];
+  const demoInvoices = [];
+
+  // Use local calendar dates to avoid UTC date shifts.
+  function toLocalISODate(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return year + "-" + month + "-" + day;
+  }
+
+  const today = new Date();
+  for (let dayOffset = 13; dayOffset >= 0; dayOffset--) {
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - dayOffset);
+    const dateString = toLocalISODate(date);
+    const dailyCount = dayOffset < 5 ? 3 : 2;
+
+    for (let j = 0; j < dailyCount; j++) {
+      const customer = demoCustomers[(dayOffset + j) % demoCustomers.length];
+      const product = demoProducts[(dayOffset * 2 + j) % demoProducts.length];
+      const quantity = 2 + ((dayOffset + j) % 4);
+      const amount = product.price * quantity;
+      const status = statuses[(dayOffset + j) % statuses.length];
+      const sequence = demoOrders.length + 1;
+
+      demoOrders.push({
+        id: sequence,
+        customer: customer.name,
+        product: product.name,
+        quantity: quantity,
+        amount: amount,
+        status: status,
+        date: dateString
+      });
+
+      demoInvoices.push({
+        invoiceNo: "BF-DEMO-" + String(sequence).padStart(4, "0"),
+        date: dateString,
+        customer: customer.name,
+        product: product.name,
+        quantity: quantity,
+        price: product.price,
+        amount: amount
+      });
+    }
+  }
+
+  try {
+    localStorage.setItem("bizflow_customers", JSON.stringify(demoCustomers));
+    localStorage.setItem("bizflow_products", JSON.stringify(demoProducts));
+    localStorage.setItem("bizflow_orders", JSON.stringify(demoOrders));
+    localStorage.setItem("bizflow_invoices", JSON.stringify(demoInvoices));
+    alert("Demo data loaded successfully. Dashboard will now refresh.");
+    window.location.reload();
+  } catch (error) {
+    alert("Could not save demo data in this browser. Please check browser storage settings.");
+  }
 }
 
 </script>

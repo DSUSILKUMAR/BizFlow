@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>BizFlow - Reports</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <!-- Login Protection -->
 <script>
@@ -119,6 +120,23 @@ button:hover {
     padding: 12px 0;
 }
 
+.forecast-insight {
+    color: #1d4ed8;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.forecast-note {
+    color: #64748b;
+    font-size: 13px;
+}
+
+.chart-wrap {
+    position: relative;
+    width: 100%;
+    min-height: 280px;
+}
+
 @media print {
     body { background: white; }
     button { display: none; }
@@ -190,6 +208,19 @@ button:hover {
                 <td id="cancelledCount">0</td>
             </tr>
         </table>
+    </div>
+
+    <div class="section">
+        <h2>📈 Sales Trend &amp; Next 7 Days Forecast</h2>
+        <p id="ai-insight-text" class="forecast-insight">
+            Create invoices or load demo data to view the sales trend and estimate.
+        </p>
+        <p class="forecast-note">
+            Estimate based on a simple linear trend of recorded daily sales; it is not an AI model or a guarantee of future revenue.
+        </p>
+        <div class="chart-wrap">
+            <canvas id="salesPredictionChart" aria-label="Daily sales and seven-day sales estimate" role="img"></canvas>
+        </div>
     </div>
 
     <div class="section">
@@ -352,6 +383,164 @@ document.getElementById("overviewProducts").textContent =
 
 document.getElementById("overviewInvoices").textContent =
     invoices.length;
+
+
+
+// Parse dates saved by BizFlow. Billing currently saves locale dates;
+// demo records use YYYY-MM-DD. Both formats are supported here.
+function parseBizFlowDate(value) {
+    if (!value) return null;
+    const text = String(value).trim();
+    let match = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (match) {
+        const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+        return Number.isNaN(date.getTime()) ? null : date;
+    }
+
+    match = text.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+    if (match) {
+        // Billing's toLocaleDateString() follows the browser locale.
+        // For the common Indian dd/mm/yyyy format, interpret day first.
+        const first = Number(match[1]);
+        const second = Number(match[2]);
+        const year = Number(match[3]);
+        const day = first > 12 ? first : (second > 12 ? second : first);
+        const month = first > 12 ? second : (second > 12 ? first : second);
+        const date = new Date(year, month - 1, day);
+        return Number.isNaN(date.getTime()) ? null : date;
+    }
+
+    const parsed = new Date(text);
+    return Number.isNaN(parsed.getTime()) ? null : new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+}
+
+function formatBizFlowDate(date) {
+    return date.getFullYear() + "-" +
+        String(date.getMonth() + 1).padStart(2, "0") + "-" +
+        String(date.getDate()).padStart(2, "0");
+}
+
+function renderSalesForecastChart() {
+    const insight = document.getElementById("ai-insight-text");
+    const canvas = document.getElementById("salesPredictionChart");
+    if (!insight || !canvas) return;
+
+    if (typeof Chart === "undefined") {
+        insight.textContent = "The chart library could not load. Check your internet connection and refresh this page.";
+        return;
+    }
+
+    // Prefer invoices because they are the source of billed revenue.
+    // If no invoices exist, use order amount values instead.
+    const sourceData = invoices.length > 0 ? invoices : orders;
+    const dailyTotals = {};
+
+    sourceData.forEach(function(item) {
+        const parsedDate = parseBizFlowDate(item.date);
+        const dateKey = parsedDate ? formatBizFlowDate(parsedDate) : null;
+        const amount = Number(item.amount ?? item.total ?? 0);
+        if (!dateKey || !Number.isFinite(amount) || amount < 0) return;
+        dailyTotals[dateKey] = (dailyTotals[dateKey] || 0) + amount;
+    });
+
+    const sortedDates = Object.keys(dailyTotals).sort();
+    if (sortedDates.length === 0) {
+        insight.textContent = "No dated sales records found yet. Create an invoice or load demo data to see the forecast.";
+        if (window.bizflowForecastChart) {
+            window.bizflowForecastChart.destroy();
+            window.bizflowForecastChart = null;
+        }
+        return;
+    }
+
+    const actualSales = sortedDates.map(function(date) {
+        return dailyTotals[date];
+    });
+    const n = actualSales.length;
+
+    // Least-squares linear regression. With one day of data, use a flat estimate.
+    let slope = 0;
+    let intercept = actualSales[0];
+    if (n > 1) {
+        let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
+        for (let i = 0; i < n; i++) {
+            sumX += i;
+            sumY += actualSales[i];
+            sumXY += i * actualSales[i];
+            sumXX += i * i;
+        }
+        const denominator = n * sumXX - sumX * sumX;
+        slope = denominator === 0 ? 0 : (n * sumXY - sumX * sumY) / denominator;
+        intercept = (sumY - slope * sumX) / n;
+    }
+
+    const lastDate = parseBizFlowDate(sortedDates[n - 1]);
+    const futureDates = [];
+    const futureValues = [];
+    let forecastTotal = 0;
+
+    for (let step = 1; step <= 7; step++) {
+        const nextDate = new Date(lastDate.getFullYear(), lastDate.getMonth(), lastDate.getDate() + step);
+        futureDates.push(formatBizFlowDate(nextDate));
+        const predicted = Math.max(0, Math.round(slope * (n - 1 + step) + intercept));
+        futureValues.push(predicted);
+        forecastTotal += predicted;
+    }
+
+    const direction = slope > 0.01 ? "upward" : (slope < -0.01 ? "downward" : "mostly steady");
+    const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+    insight.textContent = "Trend: " + direction + ". Estimated sales for the next 7 days: " + currency.format(forecastTotal) + ".";
+
+    const labels = sortedDates.concat(futureDates);
+    const actualSeries = actualSales.concat(new Array(7).fill(null));
+    const predictedSeries = new Array(Math.max(0, n - 1)).fill(null)
+        .concat([actualSales[n - 1]])
+        .concat(futureValues);
+
+    if (window.bizflowForecastChart) {
+        window.bizflowForecastChart.destroy();
+    }
+
+    window.bizflowForecastChart = new Chart(canvas.getContext("2d"), {
+        type: "line",
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: "Recorded Sales (₹)",
+                    data: actualSeries,
+                    borderColor: "#16a34a",
+                    backgroundColor: "rgba(22, 163, 74, 0.12)",
+                    fill: true,
+                    tension: 0.25,
+                    spanGaps: false
+                },
+                {
+                    label: "Estimated Sales (₹)",
+                    data: predictedSeries,
+                    borderColor: "#2563eb",
+                    backgroundColor: "transparent",
+                    borderDash: [6, 5],
+                    fill: false,
+                    tension: 0.25,
+                    pointRadius: 3
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            plugins: { legend: { position: "top" } },
+            scales: {
+                x: { title: { display: true, text: "Date" } },
+                y: { beginAtZero: true, title: { display: true, text: "Sales (₹)" } }
+            }
+        }
+    });
+}
+
+renderSalesForecastChart();
 
 </script>
 
