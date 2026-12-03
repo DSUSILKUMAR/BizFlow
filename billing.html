@@ -61,6 +61,21 @@ button {
 
 button:hover { background: #1d4ed8; }
 
+.whatsapp-btn {
+    background: #16a34a;
+}
+.whatsapp-btn:hover {
+    background: #15803d;
+}
+.whatsapp-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.whatsapp-actions button {
+    margin-top: 12px;
+}
+
 #invoice {
     display: none;
     margin-top: 25px;
@@ -90,7 +105,7 @@ button:hover { background: #1d4ed8; }
 @media print {
     body { background: white; padding: 0; }
     .container { box-shadow: none; margin: 0; }
-    form, .print-btn, h1, .history-box,
+    form, .print-btn, .whatsapp-actions, .history-box,
     .dashboard-btn { display: none !important; }
     #invoice { display: block !important; border: none; }
 }
@@ -108,6 +123,9 @@ button:hover { background: #1d4ed8; }
 
         <label>Customer Name</label>
         <input type="text" id="customer" required>
+
+        <label>Customer WhatsApp Number</label>
+        <input type="tel" id="customerPhone" placeholder="10-digit mobile number" pattern="[0-9+() -]{10,18}" required>
 
         <label>Product Name</label>
         <input type="text" id="product" required>
@@ -161,6 +179,15 @@ button:hover { background: #1d4ed8; }
         <button class="print-btn" onclick="window.print()">
         Print Invoice</button>
 
+        <div class="whatsapp-actions">
+            <button type="button" class="whatsapp-btn" onclick="sendWhatsAppInvoice()">
+                Send Invoice on WhatsApp
+            </button>
+            <button type="button" class="whatsapp-btn" onclick="sendPaymentReminder()">
+                Payment Reminder
+            </button>
+        </div>
+
     </div>
 
     <div class="box history-box">
@@ -179,6 +206,7 @@ button:hover { background: #1d4ed8; }
 const STORAGE_KEY = "bizflow_invoices";
 
 let invoices = [];
+let currentInvoice = null;
 
 try {
     const savedInvoices = localStorage.getItem(STORAGE_KEY);
@@ -234,6 +262,7 @@ function displayInvoice(invoice) {
     document.getElementById("outTotal").textContent =
         invoice.amount.toFixed(2);
 
+    currentInvoice = invoice;
     document.getElementById("invoice").style.display = "block";
 }
 
@@ -248,10 +277,16 @@ document.getElementById("billingForm")
     const productName =
         document.getElementById("product").value.trim();
 
+    const customerPhone =
+        document.getElementById("customerPhone").value.trim();
+
     const q = Number(quantity.value);
     const p = Number(price.value);
 
+    const phoneDigits = customerPhone.replace(/\\D/g, "");
+
     if (!customerName || !productName ||
+        phoneDigits.length < 10 || phoneDigits.length > 15 ||
         !Number.isInteger(q) || q < 1 ||
         !Number.isFinite(p) || p <= 0 ||
         quantity.value === "" || price.value === "") {
@@ -266,6 +301,7 @@ document.getElementById("billingForm")
         invoiceNo: "BF-" + Date.now().toString().slice(-8),
         date: new Date().toLocaleDateString(),
         customer: customerName,
+        phone: customerPhone,
         product: productName,
         quantity: q,
         price: p,
@@ -284,6 +320,40 @@ document.getElementById("billingForm")
     renderInvoiceHistory();
 
 });
+
+function openWhatsApp(invoice, type) {
+    if (!invoice || !invoice.phone) {
+        alert("This invoice has no saved WhatsApp number. Create a new invoice with the customer's number.");
+        return;
+    }
+
+    const digits = String(invoice.phone).replace(/\\D/g, "");
+    if (digits.length < 10 || digits.length > 15) {
+        alert("Please check the customer's WhatsApp number.");
+        return;
+    }
+
+    const phone = digits.length === 10 ? "91" + digits : digits;
+    const amount = Number(invoice.amount).toFixed(2);
+    let message;
+
+    if (type === "reminder") {
+        message = `Hello ${invoice.customer}, this is a friendly reminder that ₹${amount} is pending for invoice ${invoice.invoiceNo} dated ${invoice.date}. Kindly make the payment when convenient. Thank you.`;
+    } else {
+        message = `Hello ${invoice.customer}, here are your BizFlow invoice details:\\nInvoice No: ${invoice.invoiceNo}\\nDate: ${invoice.date}\\nProduct: ${invoice.product}\\nQuantity: ${invoice.quantity}\\nPrice: ₹${Number(invoice.price).toFixed(2)}\\nTotal Amount: ₹${amount}\\nThank you for your business!`;
+    }
+
+    const url = "https://wa.me/" + phone + "?text=" + encodeURIComponent(message);
+    window.open(url, "_blank", "noopener");
+}
+
+function sendWhatsAppInvoice() {
+    openWhatsApp(currentInvoice, "invoice");
+}
+
+function sendPaymentReminder() {
+    openWhatsApp(currentInvoice, "reminder");
+}
 
 function renderInvoiceHistory() {
 
@@ -312,6 +382,20 @@ function renderInvoiceHistory() {
             window.scrollTo(0, 0);
         };
 
+        const invoiceWhatsAppButton = document.createElement("button");
+        invoiceWhatsAppButton.textContent = "WhatsApp Invoice";
+        invoiceWhatsAppButton.className = "whatsapp-btn";
+        invoiceWhatsAppButton.onclick = function() {
+            openWhatsApp(invoice, "invoice");
+        };
+
+        const reminderButton = document.createElement("button");
+        reminderButton.textContent = "Payment Reminder";
+        reminderButton.className = "whatsapp-btn";
+        reminderButton.onclick = function() {
+            openWhatsApp(invoice, "reminder");
+        };
+
         const deleteButton = document.createElement("button");
         deleteButton.textContent = "Delete Invoice";
         deleteButton.style.background = "#dc3545";
@@ -332,7 +416,7 @@ function renderInvoiceHistory() {
                 "Invoice deleted.";
         };
 
-        item.append(details, viewButton, deleteButton);
+        item.append(details, viewButton, invoiceWhatsAppButton, reminderButton, deleteButton);
         history.appendChild(item);
     });
 
