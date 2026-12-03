@@ -67,6 +67,13 @@ button {
 #message {
   color: #2458a6;
 }
+
+.search-box { margin: 12px 0 16px; }
+.customer-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.customer-actions button { margin:0; }
+.whatsapp { background:#168a45; }
+.view { background:#475569; }
+#customerDetails { display:none; background:#f8fafc; border:1px solid #dbe3ef; border-radius:10px; padding:14px; margin:14px 0; }
 </style>
 </head>
 
@@ -107,6 +114,10 @@ button {
   <div class="list-box">
     <h3>Customer List</h3>
     <p id="count">Total Customers: 0</p>
+    <input class="search-box" id="customerSearch" type="search"
+      placeholder="Search by customer name, phone or email"
+      oninput="renderCustomers()">
+    <div id="customerDetails" aria-live="polite"></div>
     <div id="customerList"></div>
   </div>
 
@@ -148,36 +159,85 @@ function renderCustomers() {
   const list = document.getElementById("customerList");
   list.innerHTML = "";
 
-  customers.forEach(function(customer) {
+  const query = (document.getElementById("customerSearch")?.value || "")
+    .trim().toLowerCase();
+  const filteredCustomers = customers.filter(function(customer) {
+    return [customer.name, customer.phone, customer.email]
+      .some(value => String(value || "").toLowerCase().includes(query));
+  });
+
+  filteredCustomers.forEach(function(customer) {
     const item = document.createElement("div");
     item.className = "customer";
 
     const details = document.createElement("div");
-    details.textContent =
-      customer.name + " | " +
-      customer.phone + " | " +
-      customer.email;
+    details.textContent = customer.name + " | " + customer.phone + " | " +
+      (customer.email || "No email");
+
+    const actions = document.createElement("div");
+    actions.className = "customer-actions";
+
+    const view = document.createElement("button");
+    view.className = "view";
+    view.textContent = "View Details";
+    view.onclick = function() { viewCustomer(customer.id); };
+
+    const whatsapp = document.createElement("button");
+    whatsapp.className = "whatsapp";
+    whatsapp.textContent = "WhatsApp Contact";
+    whatsapp.onclick = function() { contactWhatsApp(customer); };
 
     const edit = document.createElement("button");
     edit.className = "edit";
     edit.textContent = "Edit";
-    edit.onclick = function() {
-      editCustomer(customer.id);
-    };
+    edit.onclick = function() { editCustomer(customer.id); };
 
     const remove = document.createElement("button");
     remove.className = "delete";
     remove.textContent = "Delete";
-    remove.onclick = function() {
-      deleteCustomer(customer.id);
-    };
+    remove.onclick = function() { deleteCustomer(customer.id); };
 
-    item.append(details, edit, remove);
+    actions.append(view, whatsapp, edit, remove);
+    item.append(details, actions);
     list.appendChild(item);
   });
 
   document.getElementById("count").textContent =
-    "Total Customers: " + customers.length;
+    "Showing " + filteredCustomers.length + " of " + customers.length + " Customers";
+}
+
+function contactWhatsApp(customer) {
+  const digits = String(customer.phone || "").replace(/\D/g, "");
+  let phone = digits;
+  if (digits.length === 10) phone = "91" + digits;
+  if (phone.length < 10 || phone.length > 15) {
+    alert("Please edit this customer and enter a valid WhatsApp number (10-15 digits).");
+    return;
+  }
+  const message = "Hello " + (customer.name || "Customer") +
+    ", thank you for connecting with us. How can we help you today?";
+  window.open("https://wa.me/" + phone + "?text=" +
+    encodeURIComponent(message), "_blank", "noopener");
+}
+
+function viewCustomer(id) {
+  const customer = customers.find(c => c.id === id);
+  if (!customer) return;
+  const panel = document.getElementById("customerDetails");
+  panel.style.display = "block";
+  panel.textContent = "";
+  const heading = document.createElement("h4");
+  heading.textContent = "Customer Details";
+  const name = document.createElement("p");
+  name.textContent = "Name: " + (customer.name || "-");
+  const phone = document.createElement("p");
+  phone.textContent = "Phone: " + (customer.phone || "-");
+  const email = document.createElement("p");
+  email.textContent = "Email: " + (customer.email || "Not provided");
+  const close = document.createElement("button");
+  close.textContent = "Close Details";
+  close.onclick = function() { panel.style.display = "none"; };
+  panel.append(heading, name, phone, email, close);
 }
 
 form.addEventListener("submit", function(event) {
